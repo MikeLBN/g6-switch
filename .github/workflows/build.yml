@@ -1,0 +1,64 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set version
+        shell: pwsh
+        run: |
+          $v = "1.0.${{ github.run_number }}"
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          @"
+          [assembly: System.Reflection.AssemblyVersion("$v.0")]
+          [assembly: System.Reflection.AssemblyFileVersion("$v.0")]
+          [assembly: System.Reflection.AssemblyInformationalVersion("$v")]
+          "@ | Set-Content -Path src/Version.cs -Encoding utf8
+
+      - name: Build with Windows' csc.exe
+        shell: cmd
+        run: build.bat
+
+      - name: Protocol tests
+        shell: cmd
+        run: out\ProtocolTests.exe
+
+      - name: Icons draw without errors
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\G6Switch.exe -ArgumentList @('--smoke', "$PWD\out\icons.png") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "G6Switch.exe --smoke exited with $($p.ExitCode)" }
+          if (-not (Test-Path out\icons.png)) { throw "No icon picture was saved" }
+
+      - name: Upload icon picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: icons-${{ env.VERSION }}
+          path: out/icons.png
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item out\G6Switch.exe dist\
+          Copy-Item README.md dist\
+          Compress-Archive -Path dist\* -DestinationPath "G6Switch-v$env:VERSION.zip"
+
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$env:VERSION" "G6Switch-v$env:VERSION.zip" out\G6Switch.exe `
+            --title "G6 Switch v$env:VERSION" `
+            --notes "Built from $env:GITHUB_SHA. Download G6Switch.exe (or the zip) and run it."
