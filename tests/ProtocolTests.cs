@@ -41,7 +41,21 @@ internal static class ProtocolTests
 
         Check(Protocol.Other(Output.Speakers) == Output.Headphones && Protocol.Other(Output.Headphones) == Output.Speakers, "toggle flips");
 
+        Check(VolumeNames.Is("Speakers (Sound BlasterX G6)"), "finds the G6 playback device by name");
+        Check(VolumeNames.Is("Headphones (Sound BlasterX G6)"), "finds a renamed G6 device");
+        Check(!VolumeNames.Is("Speakers (Realtek(R) Audio)"), "skips other playback devices");
+        Check(!VolumeNames.Is("LG HDR 4K (NVIDIA High Definition Audio)"), "skips monitors");
+
         Console.WriteLine(failures == 0 ? "All protocol tests passed." : failures + " test(s) failed.");
         return failures == 0 ? 0 : 1;
+    }
+}
+
+internal static class VolumeNames
+{
+    public static bool Is(string name)
+    {
+        return (bool)typeof(G6Switch.Protocol).Assembly.GetType("G6Switch.Volume")
+            .GetMethod("IsG6Name").Invoke(null, new object[] { name });
     }
 }

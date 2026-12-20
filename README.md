@@ -8,6 +8,8 @@ A tray icon that switches a Creative Sound BlasterX G6 between its **speakers**
 Run `G6Switch.exe`. No install is needed. An icon appears in the tray:
 
 - **Left-click** the icon to switch to the other output.
+- **Scroll** over the icon to change the G6's volume (2% per notch). Hovering
+  shows the output and the volume.
 - **Right-click** for a menu: Speakers, Headphones, Start with Windows, Exit.
 
 The icon shows the output the G6 is using now (a speaker or headphones), and

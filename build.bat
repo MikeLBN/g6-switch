@@ -13,11 +13,11 @@ if not exist out mkdir out
 
 "%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ /out:out\G6Switch.exe /win32icon:src\G6Switch.ico ^
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
-  src\App.cs src\Hid.cs src\Protocol.cs src\Version.cs
+  src\App.cs src\Hid.cs src\Protocol.cs src\Volume.cs src\TrayWheel.cs src\Version.cs
 if errorlevel 1 exit /b 1
 
 "%CSC%" /nologo /codepage:65001 /target:exe /out:out\ProtocolTests.exe ^
-  tests\ProtocolTests.cs src\Protocol.cs
+  tests\ProtocolTests.cs src\Protocol.cs src\Volume.cs
 if errorlevel 1 exit /b 1
 
 echo Built out\G6Switch.exe

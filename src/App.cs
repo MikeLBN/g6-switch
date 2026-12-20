@@ -171,6 +171,10 @@ namespace G6Switch
         private bool connected;
         private bool busy;
         private Icon icon;
+        private readonly Control invoker = new Control();
+        private TrayWheel wheel;
+        private int volume = -1;
+        private bool muted;
 
         public TrayApp()
         {
@@ -202,13 +206,19 @@ namespace G6Switch
             {
                 if (e.Button == MouseButtons.Left) Switch(Protocol.Other(shown), true);
             };
+            ReadVolume();
             UpdateTray();
             tray.Visible = true;
+
+            // Scrolling over the icon changes the G6's volume.
+            invoker.CreateControl();
+            wheel = new TrayWheel(tray, invoker);
+            wheel.Turned += OnWheel;
 
             SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
 
             poll.Interval = 4000;
-            poll.Tick += delegate { Refresh(); };
+            poll.Tick += delegate { ReadVolume(); Refresh(); };
             poll.Start();
             Refresh();
         }
@@ -233,6 +243,21 @@ namespace G6Switch
                     UpdateTray();
                 }, null);
             });
+        }
+
+        // 2 points per wheel notch, like the taskbar volume icon.
+        private void OnWheel(float notches)
+        {
+            int v = Volume.Change(notches * 0.02f);
+            if (v < 0) return;
+            ReadVolume();
+            UpdateTray();
+        }
+
+        private void ReadVolume()
+        {
+            try { volume = Volume.Get(out muted); }
+            catch { volume = -1; }
         }
 
         private void Switch(Output target, bool fromUser)
@@ -272,9 +297,10 @@ namespace G6Switch
             headphonesItem.Checked = connected && current == Output.Headphones;
             speakersItem.Enabled = headphonesItem.Enabled = connected;
 
-            string text = !connected ? "G6 Switch - G6 not connected"
-                : current == Output.Unknown ? "G6 Switch"
-                : "G6: " + Name(current) + " (click for " + Name(Protocol.Other(current)).ToLowerInvariant() + ")";
+            string vol = volume < 0 ? "" : muted ? "\nVolume: muted" : "\nVolume: " + volume + "%";
+            string text = !connected ? "G6 Switch - G6 not connected" + vol
+                : current == Output.Unknown ? "G6 Switch" + vol
+                : "G6: " + Name(current) + vol + "\nClick to switch, scroll for volume";
             tray.Text = text.Length > 63 ? text.Substring(0, 63) : text;
 
             Icon old = icon;
@@ -309,6 +335,8 @@ namespace G6Switch
             if (disposing)
             {
                 SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+                if (wheel != null) wheel.Dispose();
+                invoker.Dispose();
                 poll.Dispose();
                 tray.Visible = false;
                 tray.Dispose();
