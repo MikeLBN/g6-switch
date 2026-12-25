@@ -1,0 +1,29 @@
+name: Try
+on:
+  push:
+    branches: ['claude/custom-toggles-yyhhjw']
+permissions:
+  contents: write
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: build.bat && out\ProtocolTests.exe
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/MikeLBN/dropdeck/releases/download/v1.0.171/DropDeck.zip -OutFile dd.zip
+          Expand-Archive dd.zip dd
+          python -m pip install --quiet pillow
+          python try/add.py
+      - if: always()
+        shell: pwsh
+        run: |
+          Set-Location pics
+          git init -q -b try-pictures
+          git -c user.name=github-actions -c user.email=actions@github.com add .
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "Try-out"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" try-pictures
