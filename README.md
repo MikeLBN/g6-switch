@@ -10,7 +10,8 @@ Run `G6Switch.exe`. No install is needed. An icon appears in the tray:
 - **Left-click** the icon to switch to the other output.
 - **Scroll** over the icon to change the G6's volume (2% per notch). Hovering
   shows the output and the volume.
-- **Right-click** for a menu: Speakers, Headphones, Start with Windows, Exit.
+- **Right-click** for a menu: Speakers, Headphones, Start with Windows, Add to
+  DropDeck, Exit.
 
 The icon shows the output the G6 is using now (a speaker or headphones), and
 follows changes made elsewhere. It's crossed out when the G6 isn't connected.
@@ -22,10 +23,22 @@ without starting the tray icon:
 G6Switch.exe --speakers
 G6Switch.exe --headphones
 G6Switch.exe --toggle
+G6Switch.exe --state
 ```
+
+`--state` switches nothing: its exit code is 0 for headphones, 1 for speakers
+and 2 when the G6 isn't connected. Add `--quiet` to the others to get no message
+box when something goes wrong, only exit code 1.
 
 Tip: make a desktop shortcut to `G6Switch.exe --toggle` and give it a
 "Shortcut key" in its Properties for a global hotkey.
+
+## DropDeck
+
+**Add to DropDeck** in the menu puts a quick toggle for the G6 in
+[DropDeck](https://github.com/MikeLBN/dropdeck)'s island: lit is headphones. It
+follows the G6 when you switch it here. DropDeck has to be running. After moving
+`G6Switch.exe` to another folder, choose it again.
 
 ## Notes
 

@@ -46,6 +46,12 @@ internal static class ProtocolTests
         Check(!VolumeNames.Is("Speakers (Realtek(R) Audio)"), "skips other playback devices");
         Check(!VolumeNames.Is("LG HDR 4K (NVIDIA High Definition Audio)"), "skips monitors");
 
+        string json = DropDeck.ToggleJson(@"C:\My Tools\G6Switch.exe");
+        Check(json.Contains(@"""on"": ""\""C:\\My Tools\\G6Switch.exe\"" --headphones --quiet""") && json.Contains(@"\"" --state"""), "DropDeck toggle: paths are escaped");
+        byte[] mark = System.Text.Encoding.Unicode.GetBytes("x--add-toggle"), odd = new byte[mark.Length + 1];
+        mark.CopyTo(odd, 1);
+        Check(DropDeck.KnowsToggles(mark) && DropDeck.KnowsToggles(odd) && !DropDeck.KnowsToggles(new byte[64]), "tells a DropDeck with toggles from an older one");
+
         Console.WriteLine(failures == 0 ? "All protocol tests passed." : failures + " test(s) failed.");
         return failures == 0 ? 0 : 1;
     }

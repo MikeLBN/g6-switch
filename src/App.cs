@@ -163,6 +163,7 @@ namespace G6Switch
         private readonly ToolStripMenuItem speakersItem = new ToolStripMenuItem("Speakers");
         private readonly ToolStripMenuItem headphonesItem = new ToolStripMenuItem("Headphones");
         private readonly ToolStripMenuItem startupItem = new ToolStripMenuItem("Start with Windows");
+        private readonly ToolStripMenuItem dropDeckItem = new ToolStripMenuItem("Add to DropDeck");
         private readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer();
         private readonly SynchronizationContext ui;
 
@@ -193,11 +194,18 @@ namespace G6Switch
                 startupItem.Checked = Startup.Enabled;
             };
             exit.Click += delegate { ExitThread(); };
+            dropDeckItem.Click += delegate
+            {
+                string problem;
+                try { problem = DropDeck.AddToggle(Application.ExecutablePath); }
+                catch (Exception ex) { problem = ex.Message; }
+                if (problem != null) Notify("Couldn't add the toggle", problem, ToolTipIcon.Warning);
+            };
 
             menu.Items.AddRange(new ToolStripItem[]
             {
                 title, new ToolStripSeparator(), speakersItem, headphonesItem,
-                new ToolStripSeparator(), startupItem, exit,
+                new ToolStripSeparator(), startupItem, dropDeckItem, exit,
             });
             menu.Opening += delegate { startupItem.Checked = Startup.Enabled; Refresh(); };
 
@@ -238,8 +246,10 @@ namespace G6Switch
                 ui.Post(delegate
                 {
                     busy = false;
+                    bool changed = connected != ok || (ok && o != Output.Unknown && o != current);
                     connected = ok;
                     if (ok && o != Output.Unknown) current = o;
+                    if (changed) DropDeck.OutputChanged();
                     UpdateTray();
                 }, null);
             });
@@ -277,6 +287,7 @@ namespace G6Switch
                     {
                         connected = true;
                         current = result;
+                        DropDeck.OutputChanged();
                         if (result != target)
                             Notify("The G6 didn't switch", "It stayed on " + Name(result).ToLowerInvariant() + ".", ToolTipIcon.Warning);
                     }
@@ -370,11 +381,14 @@ namespace G6Switch
         [STAThread]
         private static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--state") return State();
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
             if (args.Length > 0)
             {
+                bool quiet = Array.IndexOf(args, "--quiet") > 0;
                 string a = args[0].TrimStart('-', '/').ToLowerInvariant();
                 if (a == "smoke") return Smoke(args.Length > 1 ? args[1] : "icons.png");
                 Output target;
@@ -383,7 +397,7 @@ namespace G6Switch
                 else if (a == "toggle") target = Output.Unknown;
                 else
                 {
-                    MessageBox.Show("Usage: G6Switch.exe [--speakers | --headphones | --toggle]",
+                    MessageBox.Show("Usage: G6Switch.exe [--speakers | --headphones | --toggle] [--quiet]\n       G6Switch.exe --state",
                         "G6 Switch", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 2;
                 }
@@ -391,11 +405,12 @@ namespace G6Switch
                 {
                     if (target == Output.Unknown) Device.Toggle();
                     else Device.Run(target);
+                    DropDeck.OutputChanged();
                     return 0;
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, "G6 Switch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    if (!quiet) MessageBox.Show(ex.Message, "G6 Switch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 1;
                 }
             }
@@ -409,6 +424,18 @@ namespace G6Switch
                     Application.Run(app);
             }
             return 0;
+        }
+
+        // For other programs: 0 headphones, 1 speakers, 2 not connected.
+        private static int State()
+        {
+            try
+            {
+                Output o = Device.Run(Output.Unknown);
+                if (o == Output.Unknown) o = Device.Run(Output.Unknown);
+                return o == Output.Headphones ? 0 : o == Output.Speakers ? 1 : 2;
+            }
+            catch (Exception) { return 2; }
         }
 
         // CI check: draws every icon state into one picture and builds the
