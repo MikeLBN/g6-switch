@@ -14,11 +14,13 @@ UIA = "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;$root=[Window
 def menu(p):
     """right-click on the tray icon, as Windows tells it to the program: message 0x800 with WM_RBUTTONUP to its icon windows"""
     P = C.WINFUNCTYPE(C.c_bool, W.HWND, W.LPARAM)
+    u.SetCursorPos(600, 500)
     for h, t, pid, v in wins():
         if pid == p.pid: u.PostMessageW(W.HWND(h), 0x800, 0, 0x205)
     time.sleep(1.5)
 def press(name):
-    return ps(UIA + "$c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty,'%s');$b=$root.FindFirst('Descendants',$c);if($b){$b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke();'pressed'}else{'not found'}" % name)
+    """the menu's lower right corner is where the mouse was"""
+    u.SetCursorPos(504, 465); time.sleep(.3); u.mouse_event(2, 0, 0, 0, 0); time.sleep(.1); u.mouse_event(4, 0, 0, 0, 0); return 'clicked'
 g = subprocess.Popen([g6]); time.sleep(3)
 menu(g); shot('1-menu'); print('CHECK without DropDeck', press('Add to DropDeck')); time.sleep(2); shot('2-no-dropdeck')
 d = subprocess.Popen([dd]); time.sleep(6)
