@@ -40,6 +40,16 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "G6Switch.exe --smoke exited with $($p.ExitCode)" }
           if (-not (Test-Path out\icons.png)) { throw "No icon picture was saved" }
 
+      - name: Commands without a G6
+        shell: pwsh
+        run: |
+          foreach ($c in @(@('--state', 2), @('--headphones --quiet', 1), @('--speakers --quiet', 1))) {
+            $p = Start-Process -FilePath out\G6Switch.exe -ArgumentList $c[0] -PassThru
+            if (-not $p.WaitForExit(15000)) { $p.Kill(); throw "$($c[0]) didn't end" }
+            if ($p.ExitCode -ne $c[1]) { throw "$($c[0]) exited with $($p.ExitCode)" }
+            "$($c[0]): $($p.ExitCode)"
+          }
+
       - name: Upload icon picture
         uses: actions/upload-artifact@v4
         with:
