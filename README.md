@@ -70,4 +70,5 @@ It is not an official product of Anthropic or of any company whose products it w
 ## Dependencies
 
 - .NET Framework 4.8 (part of Windows). No other libraries
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT ([license](licenses/fluent-ui-system-icons.txt)): the speaker and headphones in the tray
 - [soundblaster-x-g6-cli](https://github.com/nils-skowasch/soundblaster-x-g6-cli) by Nils Skowasch: the USB commands come from it

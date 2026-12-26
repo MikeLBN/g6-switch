@@ -5,6 +5,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
@@ -72,8 +73,9 @@ namespace G6Switch
                 float s = size / 16f;
                 g.ScaleTransform(s, s);
 
-                if (output == Output.Headphones) DrawHeadphones(g, ink);
-                else DrawSpeaker(g, ink);
+                using (GraphicsPath shape = Shape(output == Output.Headphones ? Headphones : Speaker))
+                using (SolidBrush b = new SolidBrush(ink))
+                    g.FillPath(b, shape);
 
                 if (!connected)
                 {
@@ -87,49 +89,55 @@ namespace G6Switch
             return bmp;
         }
 
-        private static void DrawSpeaker(Graphics g, Color ink)
+        // speaker_2_16_filled and headphones_16_filled from Microsoft's Fluent UI System Icons
+        // (MIT, see licenses), on a 16 x 16 grid. Curves only: M start, L line, C curve, Z close.
+        private const string Speaker =
+            "M 9 2.5 C 9 2.3 8.88 2.12 8.7 2.04 C 8.51 1.96 8.29 2 8.15 2.14 L 5.22 5 L 3.5 5 C 2.67 5 2 5.66 " +
+            "2 6.5 L 2 9.5 C 2 10.32 2.67 11 3.5 11 L 5.22 11 L 8.15 13.87 C 8.3 14.01 8.51 14.05 8.7 13.97 C " +
+            "8.89 13.89 9.01 13.7 9 13.5 L 9 2.5 Z M 10.11 5.19 C 10.28 4.98 10.59 4.94 10.81 5.11 L 10.82 " +
+            "5.11 L 10.84 5.13 L 11.03 5.31 C 11.13 5.43 11.29 5.61 11.43 5.85 C 11.73 6.33 12 7.05 12 8 C " +
+            "12.02 8.99 11.67 9.94 11.03 10.69 L 10.83 10.89 L 10.82 10.89 C 10.82 10.89 10.37 11.13 10.12 " +
+            "10.81 C 9.95 10.6 9.98 10.28 10.19 10.11 L 10.21 10.1 L 10.29 10.01 C 10.37 9.93 10.47 9.8 10.58 " +
+            "9.63 C 10.78 9.28 11 8.75 11 8 C 11.02 7.27 10.77 6.56 10.3 6 L 10.19 5.89 C 9.98 5.72 9.94 5.41 " +
+            "10.11 5.19 Z M 11.81 3.11 C 11.67 2.98 11.47 2.94 11.3 3 C 11.12 3.07 10.99 3.23 10.97 3.41 C " +
+            "10.95 3.6 11.03 3.79 11.19 3.89 L 11.2 3.9 L 11.45 4.14 C 12.45 5.17 13.01 6.56 13 8 C 13.01 " +
+            "9.56 12.35 11.05 11.2 12.1 L 11.19 12.1 C 10.97 12.27 10.93 12.59 11.1 12.81 C 11.27 13.03 11.59 " +
+            "13.07 11.81 12.9 L 11.85 12.86 L 12.17 12.56 C 13.35 11.34 14.01 9.7 14 8 C 14.01 6.15 13.23 " +
+            "4.38 11.85 3.14 L 11.82 3.12 L 11.81 3.11 Z";
+        private const string Headphones =
+            "M 8 1 C 11.87 1 15 4.13 15 8 L 15 12.5 C 15 13.88 13.88 15 12.5 15 L 10.5 15 C 10.22 15 10 14.78 " +
+            "10 14.5 L 10 9.5 C 10 9.22 10.22 9 10.5 9 L 14 9 L 14 8 C 14 4.69 11.31 2 8 2 C 4.69 2 2 4.69 2 " +
+            "8 L 2 9 L 5.5 9 C 5.78 9 6 9.22 6 9.5 L 6 14.5 C 6 14.78 5.78 15 5.5 15 L 3.5 15 C 2.22 15 1.14 " +
+            "14.03 1.01 12.76 L 1 12.5 L 1 8 C 1 4.13 4.13 1 8 1 Z";
+
+        private static GraphicsPath Shape(string data)
         {
-            using (SolidBrush b = new SolidBrush(ink))
-            using (Pen p = new Pen(ink, 1.4f))
+            GraphicsPath path = new GraphicsPath(FillMode.Winding);
+            string[] t = data.Split(' ');
+            PointF at = PointF.Empty;
+            int i = 0;
+            while (i < t.Length)
             {
-                p.StartCap = p.EndCap = LineCap.Round;
-                PointF[] cone =
+                string c = t[i++];
+                if (c == "Z") { path.CloseFigure(); continue; }
+                PointF p = Next(t, ref i);
+                if (c == "M") path.StartFigure();
+                else if (c == "L") path.AddLine(at, p);
+                else
                 {
-                    new PointF(1.5f, 5.6f), new PointF(4.4f, 5.6f), new PointF(8.2f, 2.3f),
-                    new PointF(8.2f, 13.7f), new PointF(4.4f, 10.4f), new PointF(1.5f, 10.4f),
-                };
-                g.FillPolygon(b, cone);
-                g.DrawArc(p, 7.0f, 5.2f, 5.6f, 5.6f, -50, 100);
-                g.DrawArc(p, 6.2f, 2.6f, 9.0f, 10.8f, -55, 110);
+                    PointF q = Next(t, ref i), r = Next(t, ref i);
+                    path.AddBezier(at, p, q, r);
+                    p = r;
+                }
+                at = p;
             }
+            return path;
         }
 
-        private static void DrawHeadphones(Graphics g, Color ink)
+        private static PointF Next(string[] t, ref int i)
         {
-            using (SolidBrush b = new SolidBrush(ink))
-            using (Pen p = new Pen(ink, 1.5f))
-            {
-                p.StartCap = p.EndCap = LineCap.Round;
-                g.DrawArc(p, 2.2f, 1.8f, 11.6f, 12.0f, 180, 180);
-                g.DrawLine(p, 2.2f, 7.8f, 2.2f, 10.0f);
-                g.DrawLine(p, 13.8f, 7.8f, 13.8f, 10.0f);
-                FillRounded(g, b, 1.2f, 8.6f, 4.0f, 6.0f, 1.4f);
-                FillRounded(g, b, 10.8f, 8.6f, 4.0f, 6.0f, 1.4f);
-            }
-        }
-
-        private static void FillRounded(Graphics g, Brush b, float x, float y, float w, float h, float r)
-        {
-            using (GraphicsPath path = new GraphicsPath())
-            {
-                float d = r * 2;
-                path.AddArc(x, y, d, d, 180, 90);
-                path.AddArc(x + w - d, y, d, d, 270, 90);
-                path.AddArc(x + w - d, y + h - d, d, d, 0, 90);
-                path.AddArc(x, y + h - d, d, d, 90, 90);
-                path.CloseFigure();
-                g.FillPath(b, path);
-            }
+            float x = float.Parse(t[i++], CultureInfo.InvariantCulture);
+            return new PointF(x, float.Parse(t[i++], CultureInfo.InvariantCulture));
         }
     }
 
